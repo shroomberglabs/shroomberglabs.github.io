@@ -837,6 +837,20 @@
     reviewHelp.className = "map-policy";
     reviewHelp.textContent = "Reviews are moderated. Describe your experience with the provider; avoid private information and medical advice.";
     reviewSection.append(reviewHeading, reviewMessage, reviewList, loginPrompt, reviewForm, reviewHelp);
+    // Profile enhancement is isolated; the existing profile remains a fallback.
+    try {
+      const enhanced = window.ShroombergProviderProfile?.build(provider, {
+        availabilityScoreFor, categoryLabel, countryLabel, addressNames, safeHttpUrl, humanize,
+        serviceAddressNote, openStreetMapSearch,
+        showOnMap: () => { dismissProfile(); locateProvider(provider); },
+        claim: () => { window.ShroombergCommunity?.openProviderApplication(provider); dismissProfile(); }
+      });
+      if (enhanced && typeof enhanced.append === "function") {
+        enhanced.append(reviewSection);
+        els.detail.replaceChildren(enhanced);
+        return;
+      }
+    } catch { /* Keep the existing profile and reviews usable if enhancement fails. */ }
     card.append(reviewSection);
     els.detail.replaceChildren(card);
   }
