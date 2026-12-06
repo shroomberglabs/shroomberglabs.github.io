@@ -1,0 +1,28 @@
+/* Entry dialogs are isolated from the existing site and profile styles. */
+html.sb-entry-pending { overflow: hidden; }
+html.sb-entry-pending body > :not(.sb-entry-dialog):not(noscript) { display: none !important; }
+.sb-entry-dialog { box-sizing: border-box; width: min(480px, calc(100% - 28px)); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow: auto; margin: auto; border: 1px solid #dce5d9; border-radius: 18px; padding: clamp(20px, 5vw, 30px); background: #fff; color: #173629; font-family: inherit; box-shadow: 0 24px 90px rgba(8, 40, 25, .22); }
+.sb-entry-dialog::backdrop { background: rgba(9, 34, 22, .70); }
+.sb-entry-dialog[hidden], .sb-entry-dialog [hidden] { display: none !important; }
+.sb-entry-dialog h2 { font-size: clamp(24px, 5vw, 32px); line-height: 1.12; color: #073b20; margin: 8px 0 14px; letter-spacing: -.03em; }
+.sb-entry-dialog p { font-size: 15px; line-height: 1.5; margin: 10px 0; }
+.sb-entry-brand { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+.sb-entry-brand img { display: block; width: 150px; max-width: 55%; height: 48px; object-fit: contain; object-position: left center; }
+.sb-entry-brand span, .sb-entry-kicker { font-size: 11px !important; font-weight: 750; text-transform: uppercase; letter-spacing: .11em; color: #376c43; }
+.sb-entry-brand span { border: 1px solid #dce5d9; border-radius: 999px; padding: 6px 10px; }
+.sb-entry-actions { display: grid; gap: 9px; margin: 20px 0 12px; }
+.sb-entry-primary, .sb-entry-secondary { font: inherit; font-size: 15px; font-weight: 650; line-height: 1.3; min-height: 46px; padding: 11px 16px; border-radius: 10px; cursor: pointer; }
+.sb-entry-primary { background: #073b20; color: #fff; border: 1px solid #073b20; }
+.sb-entry-secondary { background: #fff; color: #073b20; border: 1px solid #bdcdbd; }
+.sb-entry-primary:hover { background: #155632; }
+.sb-entry-secondary:hover { background: #f1f6f0; }
+.sb-entry-dialog button:focus-visible, .sb-jurisdiction-link:focus-visible, .sb-entry-dialog a:focus-visible { outline: 3px solid #70a05c; outline-offset: 3px; }
+.sb-entry-fine { font-size: 12px !important; color: #52655a; }
+.sb-entry-note { background: #f9f2e7; border: 1px solid #e4d6bd; border-radius: 8px; padding: 10px 12px; }
+.sb-entry-location { font-size: 14px; font-weight: 650; color: #376c43; padding: 10px 12px; background: #f1f6f0; border: 1px solid #e1eae0; border-radius: 8px; overflow-wrap: anywhere; }
+.sb-entry-status { font-size: 18px; font-weight: 750; color: #073b20; margin-top: 16px; }
+.sb-entry-sources { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 12px 0; font-size: 13px; }
+.sb-entry-sources a { color: #215c35; text-decoration: underline; }
+.sb-jurisdiction-link { background: transparent; border: 0; font: inherit; cursor: pointer; color: inherit; }
+.sb-entry-noscript { position: fixed; inset: 0; display: grid; place-items: center; background: white; padding: 24px; z-index: 99999; }
+@media (max-width: 480px) { .sb-entry-dialog { border-radius: 14px; } .sb-jurisdiction-link { white-space: nowrap; } }

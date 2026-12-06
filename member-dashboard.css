@@ -1,0 +1,13 @@
+#sb-dashboard-link[hidden],.sb-signed-in .header-link[data-auth-mode],.sb-dashboard-layout [hidden]{display:none!important}
+.sb-signed-in #account-panel{width:100%;max-width:1240px;margin-inline:auto}
+.sb-dashboard-layout{display:grid;grid-template-columns:minmax(180px,245px) minmax(0,1fr);gap:clamp(14px,3vw,32px);align-items:start;margin-top:18px}
+.sb-dashboard-sidebar{border:1px solid #dce7dd;border-radius:16px;background:#f6faf5;padding:16px;position:sticky;top:16px}
+.sb-dashboard-identity{display:flex;align-items:center;flex-direction:column;gap:7px;padding:12px 4px 20px;text-align:center;overflow-wrap:anywhere;color:#173f2c}
+.sb-dashboard-identity img,#sb-dashboard-initial{width:64px;height:64px;border-radius:50%;object-fit:cover;background:#dceadc;display:grid;place-items:center;font-size:28px;font-weight:650;color:#234d31}
+.sb-dashboard-identity small{font-size:.82rem;color:#526758}
+.sb-dashboard-sidebar nav{display:grid;gap:5px}
+.sb-dashboard-sidebar button{width:100%;text-align:left;border:0;border-radius:8px;background:transparent;color:#234d31;padding:11px 12px;font:inherit;font-weight:600;cursor:pointer}
+.sb-dashboard-sidebar button:hover,.sb-dashboard-sidebar button:focus-visible{background:#e3eee2;outline:2px solid #5a9269;outline-offset:1px}
+.sb-dashboard-content{min-width:0;overflow-wrap:anywhere}.sb-dashboard-content>.detail-section{margin-block:16px;border:1px solid #e0e8df;border-radius:14px;padding:clamp(14px,2.5vw,24px);background:#fff;scroll-margin-top:24px}
+.sb-profile-panel form{display:grid;gap:14px}.sb-profile-panel textarea{width:100%;resize:vertical;min-height:110px;box-sizing:border-box;border:1px solid #c5d5c7;border-radius:8px;padding:12px;font:inherit;color:inherit;background:#fff}.sb-profile-panel input[type=file]{max-width:100%;font:inherit}.sb-profile-panel button:disabled{opacity:.55;cursor:not-allowed}
+@media(max-width:740px){.sb-dashboard-layout{grid-template-columns:1fr}.sb-dashboard-sidebar{position:static}.sb-dashboard-sidebar nav{grid-template-columns:repeat(2,minmax(0,1fr))}.sb-dashboard-identity{flex-direction:row;justify-content:flex-start;text-align:left;flex-wrap:wrap}.sb-dashboard-identity img,#sb-dashboard-initial{width:48px;height:48px;font-size:20px}}
