@@ -26,6 +26,7 @@
     institutions: ["research"],
     suppliers: ["supplier"]
   };
+  const defaultProviderTypes = new Set(["retail", "healing", "medical", "online"]);
   const categoryProviderType = Object.fromEntries(
     Object.entries(providerTypeCategories).flatMap(([type, categories]) => categories.map((category) => [category, type]))
   );
@@ -420,7 +421,7 @@
 
   function resetProviderTypeFilters() {
     for (const input of document.querySelectorAll("[data-provider-type]")) {
-      input.checked = ["retail", "healing"].includes(input.dataset.providerType);
+      input.checked = defaultProviderTypes.has(input.dataset.providerType);
     }
   }
 
