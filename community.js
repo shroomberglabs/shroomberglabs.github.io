@@ -18,8 +18,7 @@
   try {
     if (config?.apiUrl?.trim()) {
       const workerUrl = new URL(config.apiUrl.trim());
-      const isLocalWorker = ["localhost", "127.0.0.1", "[::1]"].includes(workerUrl.hostname);
-      if ((workerUrl.protocol === "https:" || (workerUrl.protocol === "http:" && isLocalWorker)) &&
+      if (workerUrl.origin === "https://api.shroomberg.com" &&
           workerUrl.pathname === "/" && !workerUrl.search && !workerUrl.hash && !workerUrl.username && !workerUrl.password) {
         workerOrigin = workerUrl.origin;
       }
@@ -28,27 +27,8 @@
     // Public directory browsing remains available until the Worker URL is configured.
   }
 
-  function storedSession() {
-    try {
-      const value = JSON.parse(sessionStorage.getItem(SESSION_KEY) || "null");
-      if (value && typeof value.access_token === "string" && typeof value.refresh_token === "string") return value;
-    } catch { /* Ignore unavailable or malformed tab storage. */ }
-    return null;
-  }
-
-  function saveSession(session) {
-    if (!session?.access_token || !session?.refresh_token) {
-      authSession = null;
-      try { sessionStorage.removeItem(SESSION_KEY); } catch { /* Storage may be disabled. */ }
-      return;
-    }
-    authSession = {
-      access_token: session.access_token,
-      refresh_token: session.refresh_token,
-      expires_at: Number(session.expires_at) || Math.floor(Date.now() / 1000) + (Number(session.expires_in) || 3600)
-    };
-    try { sessionStorage.setItem(SESSION_KEY, JSON.stringify(authSession)); } catch { /* Keep the session in memory for this page. */ }
-  }
+  function storedSession() { try { sessionStorage.removeItem(SESSION_KEY); } catch {} try { localStorage.removeItem(SESSION_KEY); } catch {} return null; }
+  function saveSession(session) { authSession = session?.authenticated ? {authenticated:true} : null; try { sessionStorage.removeItem(SESSION_KEY); } catch {} try { localStorage.removeItem(SESSION_KEY); } catch {} }
 
   function apiError(status, code) {
     const error = new Error(code || "request_failed");
@@ -57,51 +37,33 @@
     return error;
   }
 
-  async function refreshAuthSession() {
-    if (!authSession?.refresh_token) throw apiError(401, "authentication_required");
+  async function refreshAuthSession(callbackToken) {
     if (refreshInFlight) return refreshInFlight;
-    refreshInFlight = (async () => {
-      try {
-        const response = await fetch(`${workerOrigin}/api/auth/refresh`, {
-          method: "POST", mode: "cors", credentials: "omit", cache: "no-store", redirect: "error",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ refreshToken: authSession.refresh_token })
-        });
-        const payload = await response.json().catch(() => ({}));
-        if (!response.ok || !payload.session?.access_token) throw apiError(response.status, payload.error);
-        saveSession(payload.session);
-        return authSession;
-      } catch (error) {
-        saveSession(null);
-        currentUser = null;
-        updateAuthUI();
-        throw error;
-      } finally {
-        refreshInFlight = null;
-      }
-    })();
+    const run = async () => {
+      const response = await fetch(`${workerOrigin}/api/auth/refresh`, {method:'POST',mode:'cors',credentials:'include',cache:'no-store',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify(callbackToken?{refreshToken:callbackToken}:{})});
+      const payload=await response.json().catch(()=>({}));
+      if(!response.ok||!payload.session?.authenticated){if(!callbackToken&&[400,401,403].includes(response.status)&&currentUser){saveSession(null);currentUser=null;updateAuthUI();}throw apiError(response.status,payload.error);}
+      saveSession(payload.session);return payload;
+    };
+    refreshInFlight=(navigator.locks?.request ? navigator.locks.request('shroomberg-session-refresh',run) : run()).finally(()=>{refreshInFlight=null;});
     return refreshInFlight;
   }
 
   async function apiRequest(path, { method = "GET", body, authenticated = true, retryAuth = true } = {}) {
     if (!workerOrigin) throw apiError(503, "worker_not_configured");
-    if (authenticated && authSession && authSession.expires_at <= Math.floor(Date.now() / 1000) + 45 && path !== "/api/auth/refresh") {
-      await refreshAuthSession();
-    }
     const headers = new Headers({ Accept: "application/json" });
     if (body !== undefined) headers.set("Content-Type", "application/json");
-    if (authenticated && authSession?.access_token) headers.set("Authorization", `Bearer ${authSession.access_token}`);
     let response;
     try {
       response = await fetch(`${workerOrigin}${path}`, {
-        method, mode: "cors", credentials: "omit", cache: "no-store", redirect: "error", headers,
+        method, mode: "cors", credentials: "include", cache: "no-store", redirect: "error", headers,
         body: body === undefined ? undefined : JSON.stringify(body)
       });
     } catch {
       throw apiError(0, "network_error");
     }
     const payload = await response.json().catch(() => ({}));
-    if (response.status === 401 && authenticated && retryAuth && authSession?.refresh_token && path !== "/api/auth/refresh") {
+    if (response.status === 401 && authenticated && retryAuth && path !== "/api/auth/refresh") {
       await refreshAuthSession();
       return apiRequest(path, { method, body, authenticated, retryAuth: false });
     }
@@ -347,8 +309,15 @@
     $("#provider-submit").disabled = !isProvider || !currentDisclaimer;
   }
 
+  let dashboardWasSignedIn=false;
   function updateAuthUI() {
     const signedIn = Boolean(currentUser) && !passwordRecovery;
+    document.body.classList.toggle("sb-signed-in",signedIn);
+    $("#sb-dashboard-link").hidden=!signedIn;
+    document.querySelectorAll(".header-link[data-auth-mode]").forEach(x=>{x.hidden=signedIn;});
+    if(signedIn){$("#account-heading").textContent="Your dashboard";if(!dashboardWasSignedIn)openPanel("account-panel");}
+    else if(dashboardWasSignedIn){$("#account-heading").textContent="Sign in to Shroomberg";}
+    dashboardWasSignedIn=signedIn;
     setVisible($("#account-signed-out"), !signedIn);
     setVisible($("#account-signed-in"), signedIn);
     $("#account-email").textContent = currentUser?.email || "your account";
@@ -357,6 +326,7 @@
     setVisible($("#support-form"), signedIn);
     $("#provider-application-history").textContent = !signedIn ? "Sign in to view your submissions." : window.ShroombergMembers?.getRole() === "provider" ? "Loading your applications…" : "Provider applications are available to provider accounts.";
     $("#support-history").textContent = signedIn ? "Loading your requests…" : "Sign in to view your requests.";
+    if (!signedIn) { $("#provider-form")?.reset(); $("#support-form")?.reset(); }
     if (signedIn) {
       if (window.ShroombergMembers?.getRole() === "provider") loadProviderApplications();
       loadSupportHistory();
@@ -385,7 +355,7 @@
           method: "POST", authenticated: false,
           body: { email, password, redirectTo: redirectUrl() }
         });
-        if (result.session) {
+        if (result.session?.authenticated && result.user) {
           saveSession(result.session);
           currentUser = result.user;
           updateAuthUI();
@@ -400,6 +370,7 @@
         const result = await apiRequest("/api/auth/login", {
           method: "POST", authenticated: false, body: { email, password }
         });
+        if(!result.session?.authenticated||!result.user)throw apiError(502,"invalid_auth_response");
         saveSession(result.session);
         currentUser = result.user;
         updateAuthUI();
@@ -414,6 +385,7 @@
           ? "We couldn't create the account. Check the email and password, then try again."
           : "We couldn't sign you in. Check your email and password, then try again.", true);
     } finally {
+      $("#account-password-input").value="";
       authBusy = false;
       $("#account-submit").disabled = false;
     }
@@ -450,6 +422,7 @@
       await apiRequest("/api/auth/update-password", {
         method: "POST", body: { password: $("#new-password-input").value }
       });
+      await apiRequest("/api/auth/logout", {method:"POST",body:{}});
       passwordRecovery = false;
       form.reset();
       saveSession(null);
@@ -470,9 +443,10 @@
   async function signOut() {
     if (!workerOrigin) return;
     try {
-      if (authSession?.access_token) await apiRequest("/api/auth/logout", { method: "POST", body: {} });
+      await apiRequest("/api/auth/logout", { method: "POST", body: {} });
     } catch {
-      // Clear local credentials even when the remote session cannot be reached.
+      setStatus($("#member-service-status"), "Sign out could not be verified. Retry when connected.", true);
+      return;
     }
     saveSession(null);
     currentUser = null;
@@ -916,23 +890,11 @@
     const hasCallbackError = callback.has("error") || callback.has("error_description") ||
       (callback.has("access_token") && !callback.has("refresh_token"));
     authSession = storedSession();
-    if (accessToken && refreshToken) {
-      const expiresIn = Number(callback.get("expires_in")) || 3600;
-      saveSession({ access_token: accessToken, refresh_token: refreshToken, expires_in: expiresIn });
-      passwordRecovery = callbackType === "recovery";
-    }
-    if (hasAuthCallback) {
-      window.history.replaceState(null, "", window.location.pathname + window.location.search);
-    }
-    if (authSession) {
-      try {
-        const result = await apiRequest("/api/auth/session");
-        currentUser = result.user || null;
-      } catch {
-        saveSession(null);
-        currentUser = null;
-      }
-    }
+    if (hasAuthCallback) window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    try {
+      if (accessToken && refreshToken) { await refreshAuthSession(refreshToken); passwordRecovery=callbackType==='recovery'; }
+      if (!hasCallbackError) { const result=await apiRequest('/api/auth/session'); currentUser=result.user||null; if(currentUser)authSession={authenticated:true}; }
+    } catch { saveSession(null);currentUser=null; }
     if (passwordRecovery) {
       setVisible($("#account-form"), !currentUser);
       setVisible($("#password-update-form"), Boolean(currentUser));
@@ -958,24 +920,22 @@
     try {
       const parsed = new URL(String(window.SHROOMBERG_MEMBER_CONFIG?.apiUrl || ""));
       if (parsed.protocol !== "https:" || parsed.pathname !== "/" || parsed.search || parsed.hash || parsed.username || parsed.password ||
-          !(parsed.hostname === "api.shroomberg.com" || parsed.hostname.endsWith(".workers.dev"))) throw 0;
+          parsed.origin !== "https://api.shroomberg.com") throw 0;
       origin = parsed.origin; target = new URL(path, origin);
     } catch { throw apiError(503, "member_service_not_configured"); }
-    const allowed = { "/api/member/state": ["GET"], "/api/member/setup": ["POST"], "/api/member/saved": ["GET", "POST", "DELETE"],
+    const allowed = { "/api/member/state": ["GET"], "/api/member/profile": ["GET", "PUT"], "/api/member/setup": ["POST"], "/api/member/saved": ["GET", "POST", "DELETE"],
       "/api/member/reviews": ["GET"], "/api/member/provider-dashboard": ["GET"], "/api/member/provider-stats": ["GET"], "/api/admin/analytics": ["GET"],
       "/api/member/feedback": ["GET", "POST"], "/api/community/feedback": ["GET"] };
     const editReview = /^\/api\/member\/feedback\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(target.pathname);
     if (target.origin !== origin || !(allowed[target.pathname]?.includes(method) || (editReview && method === "PATCH")) || target.hash || [...target.searchParams.keys()].some((k) => k !== "providerId")) throw apiError(400, "invalid_request");
     const publicRead = target.pathname === "/api/community/feedback" && method === "GET";
-    if (!publicRead && (!authReady || !currentUser || passwordRecovery || !authSession?.access_token)) throw apiError(401, "sign_in_required");
-    if (!publicRead && authSession.expires_at <= Math.floor(Date.now() / 1000) + 45) await refreshAuthSession();
+    if (!publicRead && (!authReady || !currentUser || passwordRecovery)) throw apiError(401, "sign_in_required");
     const headers = new Headers({ Accept: "application/json" });
-    if (!publicRead) headers.set("Authorization", `Bearer ${authSession.access_token}`);
     if (body !== undefined) headers.set("Content-Type", "application/json");
     let response;
-    try { response = await fetch(target.href, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), mode: "cors", credentials: "omit", cache: "no-store", redirect: "error" }); }
+    try { response = await fetch(target.href, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), mode: "cors", credentials: "include", cache: "no-store", redirect: "error" }); }
     catch { throw apiError(0, "network_error"); }
-    if (!publicRead && response.status === 401 && retry && authSession?.refresh_token) { await refreshAuthSession(); return memberRequest(path, { method, body, retry: false }); }
+    if (!publicRead && response.status === 401 && retry) { await refreshAuthSession(); return memberRequest(path, { method, body, retry: false }); }
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw apiError(response.status, payload.error);
     return payload;
