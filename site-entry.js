@@ -100,7 +100,7 @@
     try {
       // Leaflet is optional for the existing list-based fallback.
       await loadScript('https://unpkg.com/leaflet@1.9.4/dist/leaflet.js').catch(() => {});
-      for (const src of ['./provider-profile.js', './app.js?v=20261206', './community.js?v=20261206c', './members.js?v=20261206b', './member-dashboard.js?v=20261206b']) await loadScript(src);
+      for (const src of ['./provider-profile.js', './app.js?v=20261206d', './community.js?v=20261206c', './members.js?v=20261206b', './member-dashboard.js?v=20261206b']) await loadScript(src);
     } catch (error) {
       document.documentElement.classList.add('sb-entry-pending');
       $('sb-entry-error-text').textContent = `${error.message}. Reload the site to retry.`;
