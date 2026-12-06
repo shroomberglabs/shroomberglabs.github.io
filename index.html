@@ -5,10 +5,11 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="referrer" content="origin">
+    <meta name="sb-mapillary-client-token" content="MLY|29593154140279944|c29b95e9d4130d33e234f75eaeb1bd85">
     <meta name="theme-color" content="#073b20">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta name="description" content="Explore Shroomberg Maps, a source-backed directory of providers, services, research, and locations.">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https:; connect-src 'self' https://api.shroomberg.com https://nominatim.openstreetmap.org; font-src 'self' data: https:; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com; img-src 'self' data: blob: https:; connect-src 'self' https://api.shroomberg.com https://nominatim.openstreetmap.org https://graph.mapillary.com; font-src 'self' data: https:; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
     <title>Shroomberg Maps — provider directory</title>
     <link rel="preload" href="./shroomberg-logo.png" as="image" type="image/png">
     <link rel="icon" href="./shroomberg-logo.png" type="image/png">
@@ -19,7 +20,8 @@
     <link rel="stylesheet" href="./member-dashboard.css?v=20261206b">
     <script src="./worker-config.js" defer></script>
     <script src="./member-config.js" defer></script>
-    <script src="./site-entry.js?v=20261206c" defer></script>
+    <link rel="stylesheet" href="./map-polish.css?v=20261206d">
+    <script src="./site-entry.js?v=20261206d" defer></script>
   </head>
   <body>
     <dialog id="sb-age-gate" class="sb-entry-dialog" aria-labelledby="sb-age-title" aria-describedby="sb-age-description">
@@ -351,6 +353,7 @@
           <p>When a provider has no single venue, the listing uses its documented state, province, parish, or operating region. An OSM marker is a map lookup result, not a new address verification. Region-only points represent an area, not a specific provider site.</p>
           <p>Our entry screen requires self-confirmation of age 21 or older. The legal notice uses approximate country and region metadata supplied by Cloudflare; this feature does not store your IP address or request GPS permission. Location may be incorrect and legal information may be incomplete.</p>
           <p>Shroomberg uses first-party measurement to count page views and interactions. A provider ID may be recorded for aggregate profile statistics; search text, email addresses, and account tokens are not sent with measurement events. Browser privacy settings may block measurement.</p>
+          <p>Street-level photos are requested from Mapillary only when you choose to load one. That sends the recorded venue coordinates and your network information to Mapillary. Photos may be outdated or depict nearby buildings. <a href="https://www.mapillary.com/privacy" target="_blank" rel="noopener noreferrer">Mapillary privacy information</a>.</p>
           <p class="about-date">Data snapshot: <strong id="data-as-of">—</strong>. Blank website fields mean no verified public URL was attached to that record in the audit.</p>
         </div>
       </section>
