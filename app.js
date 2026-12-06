@@ -124,6 +124,93 @@
     countryLabel(clean(provider.countryCode)), clean(provider.postalCode)
   ].filter(Boolean).join(", ");
   const openStreetMapSearch = (provider) => "https://www.openstreetmap.org/search?query=" + encodeURIComponent(mapQuery(provider) || locationText(provider));
+  const streetViewVenueKinds = new Set(["retail_storefront", "medical_clinic", "supervised_service_site", "retreat_venue"]);
+  const streetViewPrecisions = new Set([ "address", "address_point", "building", "matched_address", "osm_house_number", "osm_reverse_house_number_verified_2026", "osm_exact_house_number_verified_2026", "national_address_point", "plus_code_3m", "recovered_short_plus_code", "operator_published_business_gps", "office_building_operator_gps"]);
+  function publicVenueAddress(provider) {
+    const street = clean(provider.streetAddress);
+    if (!street || !streetViewVenueKinds.has(clean(provider.addressKind).toLowerCase()) || provider.isOnlineOnly === true || /^(?:p\.?\s*o\.?\s*box|post office box)/i.test(street) || /closed|historical|inactive|ceased|discontinued/i.test([provider.addressStatus, provider.websiteStatus, provider.followUpStatus].map(clean).join(" "))) return "";
+    if (!/^[A-Z]{2}$/i.test(clean(provider.countryCode)) || !(clean(provider.city) || clean(provider.region))) return "";
+    return mapQuery(provider);
+  }
+  function streetViewPoint(provider) {
+    if (!publicVenueAddress(provider)) return null;
+    const country = clean(provider.countryCode).toUpperCase();
+    const point = validCoordinatePair(provider.addressLatitude, provider.addressLongitude);
+    if (point && country === clean(provider.addressCountryCode).toUpperCase() && streetViewPrecisions.has(clean(provider.addressGeocodePrecision).toLowerCase())) return point;
+    if (clean(provider.mapPrecision).toLowerCase() === "approximate_zone_center") return null;
+    return streetViewPrecisions.has(clean(provider.mapPointPrecision || provider.geoPrecision).toLowerCase()) ? validCoordinatePair(provider.mapLatitude, provider.mapLongitude) : null;
+  }
+  function streetViewDistance(a, b) {
+    const r = Math.PI / 180;
+    const x = Math.sin((b.lat-a.lat)*r/2)**2 + Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin((b.lon-a.lon)*r/2)**2;
+    return 12742000 * Math.asin(Math.sqrt(Math.min(1, Math.max(0, x))));
+  }
+  function streetViewRequest(point, token) {
+    const dLat = 50 / 111320, dLon = 50 / (111320 * Math.max(0.01, Math.cos(point.lat * Math.PI / 180)));
+    const bbox = [Math.max(-180,point.lon-dLon),Math.max(-90,point.lat-dLat),Math.min(180,point.lon+dLon),Math.min(90,point.lat+dLat)].map(v=>v.toFixed(7)).join(",");
+    const url = new URL("https://graph.mapillary.com/images");
+    url.search = new URLSearchParams({bbox, limit:"50", fields:"id,computed_geometry,geometry,thumb_1024_url,creator,captured_at", access_token:token});
+    return url;
+  }
+  function streetViewCandidate(rows, point) {
+    if (!Array.isArray(rows)) return null;
+    return rows.flatMap(row => {
+      const coords = (row.computed_geometry || row.geometry)?.coordinates;
+      const pos = Array.isArray(coords) ? validCoordinatePair(coords[1],coords[0]) : null;
+      const id = clean(row.id), username = clean(row.creator?.username);
+      let url;
+      try { url = new URL(row.thumb_1024_url); } catch { return []; }
+      if (!pos || !/^\d+$/.test(id) || !username || url.protocol !== "https:" || url.username || url.password || !/(?:^|\.)(?:fbcdn\.net|fbsbx\.com|mapillary\.com|mapillaryusercontent\.com)$/.test(url.hostname)) return [];
+      const distance = streetViewDistance(point,pos);
+      return distance <= 50 ? [{id,username,url:url.href,distance,capturedAt:Number(row.captured_at)||0}] : [];
+    }).sort((a,b)=>a.distance-b.distance || b.capturedAt-a.capturedAt || a.id.localeCompare(b.id))[0] || null;
+  }
+  function buildStreetView(provider) {
+    const address = publicVenueAddress(provider);
+    if (!address) return null;
+    const section = document.createElement("section"); section.className = "detail-section sb-street-view";
+    const heading = document.createElement("h3"); heading.textContent = "Street-level imagery";
+    const info = document.createElement("p"); info.className = "map-policy";
+    info.textContent = "Nearby street imagery may show another building or an older streetscape. It does not confirm the listing or its operating status.";
+    const external = new URL("https://www.google.com/maps/search/"); external.search = new URLSearchParams({api:"1",query:address});
+    const link = makeLink(external.href,"Open recorded address in Google Maps ↗","button button-outline");
+    section.append(heading,info);
+    const point = streetViewPoint(provider);
+    const token = clean(document.querySelector('meta[name="sb-mapillary-client-token"]')?.content);
+    if (!point || !/^MLY\|[^\s]{1,250}$/.test(token)) {
+      const note = document.createElement("p"); note.className="map-policy"; note.textContent = point ? "Embedded imagery is not configured. View the address externally." : "No precise address coordinates are available for an embedded preview.";
+      section.append(note,link); return section;
+    }
+    const button = document.createElement("button"); button.type="button"; button.className="button button-outline"; button.textContent="Load street image";
+    const status = document.createElement("p"); status.className="map-policy"; status.setAttribute("role","status"); status.textContent="Loading sends the recorded venue coordinates and your network information to Mapillary.";
+    const imageBox = document.createElement("div"); imageBox.className="sb-street-image";
+    section.append(button,link,status,imageBox);
+    button.addEventListener("click",async()=>{
+      button.disabled=true; status.textContent="Looking for nearby imagery…"; imageBox.replaceChildren();
+      const controller = new AbortController(); const timeout = setTimeout(()=>controller.abort(),10000);
+      try {
+        const response=await fetch(streetViewRequest(point,token),{credentials:"omit",referrerPolicy:"no-referrer",cache:"no-store",signal:controller.signal});
+        if (!response.ok) throw new Error("imagery_request_failed");
+        const candidate=streetViewCandidate((await response.json()).data,point);
+        if (!section.isConnected || !els.profileDialog.open || selectedId !== provider.id) return;
+        if (!candidate) {status.textContent="No usable street image within 50 metres. Use the external address link.";return;}
+        const img=document.createElement("img"); img.alt="Nearby street-level imagery, not a verified storefront photo"; img.decoding="async"; img.referrerPolicy="no-referrer";
+        const credit=document.createElement("p"); credit.className="map-policy";
+        const original=makeLink("https://www.mapillary.com/app/?pKey="+encodeURIComponent(candidate.id),"Mapillary image");
+        const creator=makeLink("https://www.mapillary.com/app/user/"+encodeURIComponent(candidate.username),candidate.username);
+        const license=makeLink("https://creativecommons.org/licenses/by-sa/4.0/","CC BY-SA 4.0");
+        credit.append(original,document.createTextNode(" by "),creator,document.createTextNode(" · "),license);
+        const date = candidate.capturedAt ? new Date(candidate.capturedAt) : null;
+        if(date && Number.isFinite(date.getTime())) credit.append(document.createTextNode(" · Captured "+date.toISOString().slice(0,10)));
+        img.addEventListener("load",()=>{status.textContent=`Street image captured approximately ${Math.round(candidate.distance)} m from the recorded point.`;},{once:true});
+        img.addEventListener("error",()=>{imageBox.replaceChildren();status.textContent="The image could not load. Use the external address link.";button.disabled=false;},{once:true});
+        imageBox.append(img,credit); img.src=candidate.url;
+      } catch { if(section.isConnected) status.textContent="Street imagery is temporarily unavailable. Use the external address link."; }
+      finally {clearTimeout(timeout);button.disabled=false;}
+    });
+    return section;
+  }
+
   const flattenValue = (value) => {
     if (value === null || value === undefined || value === "") return [];
     if (Array.isArray(value)) return value.flatMap(flattenValue);
@@ -901,6 +988,7 @@
     commentHelp.className = "map-policy";
     commentHelp.textContent = "Comments are moderated. Keep feedback respectful and do not include private information.";
     commentSection.append(commentHeading, commentMessage, commentList, commentPrompt, commentForm, commentHelp);
+    const streetView = buildStreetView(provider);
     // Profile enhancement is isolated; the existing profile remains a fallback.
     try {
       const enhanced = window.ShroombergProviderProfile?.build(provider, {
@@ -910,11 +998,13 @@
         claim: () => { window.ShroombergCommunity?.openProviderApplication(provider); dismissProfile(); }
       });
       if (enhanced && typeof enhanced.append === "function") {
+        if (streetView) enhanced.append(streetView);
         enhanced.append(reviewSection, commentSection);
         els.detail.replaceChildren(enhanced);
         return;
       }
     } catch { /* Keep the existing profile and reviews usable if enhancement fails. */ }
+    if (streetView) card.append(streetView);
     card.append(reviewSection, commentSection);
     els.detail.replaceChildren(card);
   }
@@ -1220,13 +1310,12 @@
         zoneCenter: point.providers.every((provider) => clean(provider.mapPrecision) === "approximate_zone_center"),
         displayName: point.zone
       };
-      const distinctCoordinates = new Set(point.coordinates.map(([lat, lon]) => `${lat.toFixed(6)},${lon.toFixed(6)}`));
-      if (count === 1) {
-        node.on("click", () => selectProvider(point.providers[0]));
-      } else if (distinctCoordinates.size > 1 && map.getZoom() < map.getMaxZoom()) {
-        node.on("click", () => map.setView([point.lat, point.lon], Math.min(map.getZoom() + 2, map.getMaxZoom())));
-      } else {
-        node.bindPopup(searchMarkerPopup(pin), { maxHeight: 260 });
+      node.on("click", () => { if (generation === searchMapGeneration) renderCircleListings(pin, point); });
+      const circleElement = node.getElement?.();
+      if (circleElement) {
+        circleElement.setAttribute("tabindex","0"); circleElement.setAttribute("role","button");
+        circleElement.setAttribute("aria-label",`${count} associated ${count === 1 ? "listing" : "listings"}; open list`);
+        circleElement.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();event.stopPropagation();if(generation===searchMapGeneration) renderCircleListings(pin,point);}});
       }
       node.bindTooltip(String(count), { permanent: true, direction: "center", className: "shroomberg-node-count" });
       searchPins.set(`${point.lat.toFixed(8)},${point.lon.toFixed(8)}:${searchPins.size}`, pin);
@@ -1363,6 +1452,36 @@
     } catch (error) {
       setMapMessage(friendlyMapError(error), true);
     }
+  }
+
+  function renderCircleListings(pin, point) {
+    const panel=els.mapMatches;
+    const rows=[...pin.providers].sort((a,b)=>clean(a.name).localeCompare(clean(b.name)) || String(a.id).localeCompare(String(b.id)));
+    panel.replaceChildren(); panel.scrollTop=0; panel.hidden=false;
+    const header=document.createElement("div"); header.className="sb-circle-heading";
+    const heading=document.createElement("strong"); heading.textContent=`${rows.length.toLocaleString()} associated ${rows.length===1?"listing":"listings"}`;
+    const close=document.createElement("button"); close.type="button"; close.className="button button-outline"; close.textContent="Close";
+    close.addEventListener("click",()=>{panel.hidden=true;panel.replaceChildren();pin.marker.getElement?.()?.focus();});
+    header.append(heading,close); panel.append(header);
+    const note=document.createElement("p"); note.className="map-policy"; note.textContent="Select a listing to open its profile. Some locations are approximate."; panel.append(note);
+    if (new Set(point.coordinates.map(([lat,lon])=>`${lat},${lon}`)).size>1 && map.getZoom()<map.getMaxZoom()) {
+      const zoom=document.createElement("button"); zoom.type="button";zoom.className="button button-outline";zoom.textContent="Zoom into area";
+      zoom.addEventListener("click",()=>{panel.hidden=true;panel.replaceChildren();map.setView([point.lat,point.lon],Math.min(map.getZoom()+2,map.getMaxZoom()));});panel.append(zoom);
+    }
+    const list=document.createElement("div"); list.className="sb-circle-list"; panel.append(list);
+    const more=document.createElement("button");more.type="button";more.className="button button-outline";panel.append(more);
+    let shown=0;
+    function addPage(){
+      const end=Math.min(rows.length,shown+MAP_RESULT_LIMIT);
+      for(const provider of rows.slice(shown,end)){
+        const item=document.createElement("button");item.type="button";item.className="map-match";item.textContent=clean(provider.name)||"Unnamed provider";
+        const detail=document.createElement("small");detail.textContent=[categoryLabel(provider.category),locationText(provider)||"Location not recorded"].join(" · ");item.append(detail);
+        if(publicVenueAddress(provider)){const addr=document.createElement("small");addr.textContent=clean(provider.streetAddress);item.append(addr);}
+        item.addEventListener("click",()=>selectProvider(provider));list.append(item);
+      }
+      shown=end;more.hidden=shown>=rows.length;more.textContent=`Show more (${shown} of ${rows.length})`;
+    }
+    more.addEventListener("click",addPage);addPage();close.focus({preventScroll:true});
   }
 
   function renderProviderMapMatches(matches, query) {
