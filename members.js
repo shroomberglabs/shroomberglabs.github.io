@@ -29,7 +29,7 @@
   const api=(path,options)=>window.ShroombergCommunity.memberRequest(path,options);
   const role=()=>account?.onboarded?account.role:null;
   function refreshRoleUI(){window.ShroombergCommunity?.refreshMemberUI();installSaveButton();}
-  function reset(){account=null;saved=new Map();apps=[];savedReady=false;saveBusy=false;saveMutation++;visible($('#member-setup'),false);visible($('#member-consumer-dashboard'),false);visible($('#member-provider-dashboard'),false);visible($('#member-admin-dashboard'),false);status($('#member-service-status'),'');installSaveButton();}
+  function reset(){for(const id of ['member-saved-list','member-review-list','member-provider-list','member-analytics-list'])document.getElementById(id)?.replaceChildren();account=null;saved=new Map();apps=[];savedReady=false;saveBusy=false;saveMutation++;visible($('#member-setup'),false);visible($('#member-consumer-dashboard'),false);visible($('#member-provider-dashboard'),false);visible($('#member-admin-dashboard'),false);status($('#member-service-status'),'');installSaveButton();}
   async function loadState() {
     const run=++sequence;
     reset();refreshRoleUI();
@@ -41,6 +41,7 @@
       if(run!==sequence||!window.ShroombergCommunity.isSignedIn())return;
       if(result.onboarded && !['consumer','provider'].includes(result.role))throw new Error('invalid_member_state');
       account=result;
+      document.dispatchEvent(new CustomEvent("shroomberg:member-state",{detail:{onboarded:!!result.onboarded,role:result.role||null}}));
       if(!result.onboarded){status($('#member-service-status'),'');visible($('#member-setup'),true);refreshRoleUI();return;}
       status($('#member-service-status'),`${clean(result.displayName)} · ${result.role === 'consumer' ? 'Consumer account' : 'Provider account'}`);
       visible($('#member-consumer-dashboard'),result.role==='consumer');visible($('#member-provider-dashboard'),result.role==='provider');refreshRoleUI();
