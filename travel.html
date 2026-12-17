@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="strict-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://creator.expediagroup.com https://*.expediagroup.com https://*.expedia.com; style-src 'self' 'unsafe-inline' https://*.expediagroup.com https://*.expedia.com; img-src 'self' https: data: blob:; font-src https://*.expediagroup.com https://*.expedia.com data:; connect-src https://api.shroomberg.com https://*.expediagroup.com https://*.expedia.com https://*.partnerize.com https://partnerize.com https://*.prf.hn https://prf.hn; frame-src https://*.expediagroup.com https://*.expedia.com https://*.partnerize.com https://partnerize.com https://*.prf.hn https://prf.hn; form-action https://*.expediagroup.com https://*.expedia.com https://*.partnerize.com https://partnerize.com https://*.prf.hn https://prf.hn; object-src 'none'; base-uri 'none'; upgrade-insecure-requests">
+  <title>Travel | Shroomberg</title>
+  <link rel="stylesheet" href="./travel.css?v=20261217d">
+  <script src="./travel.js?v=20261217d" defer></script>
+</head>
+<body>
+<header class="travel-header"><a href="./index.html" aria-label="Shroomberg home"><img src="./shroomberg-logo.png" alt="Shroomberg"></a><a href="./index.html#map-page">Back to map</a></header>
+<main class="travel-main">
+  <section class="intro"><h1>Plan your trip.</h1><p>Find flights and stays for your next trip. Available to Shroomberg members.</p></section>
+  <section class="travel-panel" id="membership-gate" aria-label="Members-only travel calculator">
+    <h2>Member travel calculator</h2>
+    <p id="travel-gate-status" role="status" aria-live="polite">Checking your membership…</p>
+    <a id="travel-login" class="booking-button" href="./index.html#account-panel" hidden>Sign in or join Shroomberg</a>
+    <button id="travel-retry" type="button" hidden>Try again</button>
+  </section>
+  <div id="travel-mount"></div>
+  <template id="travel-template">
+    <section class="travel-panel" aria-labelledby="travel-search-title">
+      <div class="panel-title"><h2 id="travel-search-title">Flights &amp; stays</h2><span>Expedia</span></div>
+      <p class="disclosure">Shroomberg may earn a commission from qualifying bookings. The Expedia widget may use cookies. <a href="https://www.expedia.com/privacy" target="_blank" rel="noopener noreferrer">Expedia privacy</a>.</p>
+      <div class="widget-container">
+        <p id="widget-status" class="small" role="status" aria-live="polite">Loading Expedia search…</p>
+        <div class="eg-widget" data-widget="search" data-program="us-expedia" data-lobs="stays,flights" data-network="pz" data-camref="1110l3w5Zo" data-pubref="shroomberg_trip_calculator"></div>
+      </div>
+      <div class="booking"><div class="booking-actions"><a class="booking-button" href="https://mavely.app.link/vXJttwlnS8b" target="_blank" rel="sponsored noopener noreferrer">Browse Expedia offers (affiliate) ↗</a></div></div>
+    </section>
+  </template>
+  <noscript><p>Enable JavaScript and sign in to use the member travel calculator.</p></noscript>
+  <p class="small footer-note">Prices, availability and booking terms are determined by Expedia.</p>
+</main>
+</body>
+</html>
