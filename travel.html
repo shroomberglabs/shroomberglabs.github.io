@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="strict-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+  <title>Travel planner | Shroomberg</title>
+  <link rel="stylesheet" href="./travel.css">
+  <script src="./travel.js" defer></script>
+</head>
+<body>
+<header class="travel-header"><a href="./index.html" aria-label="Shroomberg home"><img src="./shroomberg-logo.png" alt="Shroomberg"></a><a href="./index.html#map-page">Back to map</a></header>
+<main class="travel-main">
+  <section class="intro"><p class="eyebrow">Travel planner</p><h1>Plan your trip.</h1><p>Search flights and accommodation on Expedia. Choose your own destination, dates and travel preferences.</p></section>
+  <section class="travel-panel" aria-labelledby="travel-search-title">
+    <div class="panel-title"><h2 id="travel-search-title">Flights &amp; stays</h2><span>Expedia</span></div>
+    <p class="disclosure">Affiliate disclosure: Shroomberg may earn a commission from qualifying bookings made through this search widget or the separate affiliate link below.</p>
+    <div id="travel-consent" class="consent"><h3>Load Expedia search</h3><p>This optional third-party search tool may use cookies and receive your network information and travel search details. We do not send your Shroomberg account, profile or directory history.</p><button id="load-expedia" type="button">Allow and load search</button><p class="small">You can use either outbound link below instead.</p></div>
+    <div id="travel-widget" hidden><div class="widget-toolbar"><p id="widget-status" role="status" aria-live="polite">Loading Expedia search…</p><button class="secondary" id="unload-expedia" type="button">Remove widget</button></div><div id="widget-frame" class="widget-frame"></div></div>
+    <div class="booking"><h3>Browse travel offers</h3><p>Open Expedia through our separate affiliate link, or visit Expedia without an affiliate link.</p><div class="booking-actions"><a class="booking-button" href="https://mavely.app.link/vXJttwlnS8b" target="_blank" rel="sponsored noopener noreferrer">Browse Expedia offers (affiliate) ↗</a><a href="https://www.expedia.com/" target="_blank" rel="noopener noreferrer">Visit Expedia directly (non-affiliate link) ↗</a></div></div>
+    <noscript>JavaScript is required for the embedded search. You can use either outbound link.</noscript>
+  </section>
+  <p class="small footer-note">Prices, availability, taxes, eligibility and booking terms are determined by Expedia. Shroomberg does not process reservations or payments. <a href="https://www.expedia.com/privacy" target="_blank" rel="noopener noreferrer">Expedia privacy information</a>.</p>
+</main>
+</body>
+</html>
